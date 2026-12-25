@@ -1,10 +1,9 @@
 # First CDC pipeline
 
 This tutorial uses PostgreSQL source and destination fixtures from the demo
-Compose extension. Run bootstrap and start them first:
+Compose extension. Start them first:
 
 ```bash
-python scripts/bootstrap.py
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --wait
 ```
 
@@ -26,6 +25,9 @@ These are container-network addresses. A host client would use `localhost:9092` 
 
 ## 2. Register the PostgreSQL source
 
+Retrieve the source and destination passwords in a private terminal using the
+[fixture credential commands](docker-compose.md#fixture-connections-and-credentials).
+
 Open **Connections → Sources → Create Source** and use:
 
 | Field       | Value                          |
@@ -33,7 +35,7 @@ Open **Connections → Sources → Create Source** and use:
 | Host / port | `postgres-demo` / `5432`       |
 | Database    | `cluecdc_source`               |
 | User        | `source_user`                  |
-| Password    | `CLUECDC_LOCAL_PASSWORD` in `.env`, unless a per-role override is retained |
+| Password    | Value of `POSTGRES_DEMO_SOURCE_PASSWORD` in the running fixture |
 
 Test the connection, save it, run discovery, and review CDC readiness. Select `public.customers` and `public.orders`; both have stable keys and local logical-replication configuration.
 
@@ -46,7 +48,7 @@ Open **Connections → Destinations → Create Destination** and register Postgr
 | Host / port | `postgres-demo` / `5432`            |
 | Database    | `cluecdc_destination`              |
 | User        | `destination_user`                 |
-| Password    | `CLUECDC_LOCAL_PASSWORD` in `.env`, unless a per-role override is retained |
+| Password    | Value of `POSTGRES_DEMO_DESTINATION_PASSWORD` in the running fixture |
 
 Test and save the destination. Registration stores a reusable endpoint; it does
 not start a sink connector or move data.

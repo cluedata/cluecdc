@@ -4,14 +4,13 @@
 
 - Git
 - Docker Engine or Docker Desktop with Linux containers and BuildKit enabled
-- Docker Compose v2.24+ or v5 (`docker compose`, not legacy `docker-compose` v1)
+- Docker Compose v2.24.7+ or v5 (`docker compose`)
 - At least 6 GB free Docker memory; 8 GB or more recommended for builds/test fixtures
 - At least 20 GB free Docker disk space for images, build cache, and local data
 - Core ports 3000, 8000, 8083, and 9092 available, or overridden in `.env`
 - Test fixtures additionally use ports 5434, 3307, and 9000
 
-Host Python 3.12+ is required for bootstrap, which generates local credentials.
-Host Node.js is needed only for development. See
+Host Python and Node.js are used for development and optional test tools. See
 [configuration](../operations/configuration.md) for upgrades and production secrets.
 
 ### Host platforms

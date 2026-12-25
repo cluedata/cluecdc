@@ -8,6 +8,15 @@ A metadata restore therefore does not rewind or recreate the data plane.
 
 ## Backup
 
+For local Docker Compose, back up the project's `compose-secrets` named volume
+alongside metadata and keep any explicit `.env` or secret-manager settings.
+Store credential backups encrypted with access independent of the metadata
+backup. Use a Docker volume backup or storage snapshot that preserves numeric
+ownership and file permissions. Restore it to the same project’s secrets volume
+before starting services against restored data. `docker compose down` preserves
+the volume. `docker compose down --volumes` removes it and the project’s other
+named volumes.
+
 Install PostgreSQL client tools compatible with the metadata server. Supply the
 database URL and Fernet key only through environment variables; do not put a URL
 containing a password on the command line.

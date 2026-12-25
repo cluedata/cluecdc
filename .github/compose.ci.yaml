@@ -1,5 +1,7 @@
 # Image aliases only: API, worker and fixture bootstrap reuse the same build.
 services:
+  secrets-init:
+    image: cluecdc-ci-secrets-init:ci
   cluecdc-api:
     image: cluecdc-ci-api:ci
   cluecdc-worker:

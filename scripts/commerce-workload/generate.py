@@ -10,6 +10,7 @@ import threading
 import time
 import uuid
 from decimal import Decimal
+from pathlib import Path
 
 import psycopg
 from psycopg import sql
@@ -67,9 +68,17 @@ def table(name):
     return sql.Identifier(os.environ.get("PGSCHEMA", "public"), name)
 
 
+def fixture_password(name):
+    value = os.environ.get(name)
+    if not value and (path := os.environ.get(f"{name}_FILE")):
+        return Path(path).read_text(encoding="utf-8")
+    return value
+
+
 def connect():
-    # libpq reads PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD; never log a DSN.
+    # libpq reads the remaining connection settings from the environment.
     connection = psycopg.connect(
+        password=fixture_password("PGPASSWORD"),
         connect_timeout=5,
         application_name="cluecdc-commerce-generator",
         options="-c statement_timeout=15000 -c lock_timeout=5000",

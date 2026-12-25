@@ -2,18 +2,69 @@ name: cluecdc
 
 # Use the Docker engine's native Linux architecture (amd64 or arm64).
 # macOS/Windows hosts must run Linux containers through Docker Desktop.
+x-metadata-password: &metadata-password ${METADATA_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-app-secrets: &app-secrets
+  CLUECDC_COMPOSE_SECRETS_DIR: /run/cluecdc-secrets
+  CLUECDC_METADATA_PASSWORD: *metadata-password
+  SESSION_SECRET: ${SESSION_SECRET:-}
+  SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-}
+  CONNECT_SECRET_TOKEN: ${CONNECT_SECRET_TOKEN:-}
+
 services:
+  secrets-init:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/compose-secrets.Dockerfile
+    restart: "no"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      POSTGRES_PASSWORD: *metadata-password
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-}
+      CONNECT_SECRET_TOKEN: ${CONNECT_SECRET_TOKEN:-}
+    volumes:
+      - compose-secrets:/run/cluecdc-secrets
+      - type: volume
+        source: metadata
+        target: /data/metadata
+        read_only: true
+        volume:
+          nocopy: true
+
   metadata-db:
     image: postgres:17.9
     restart: unless-stopped
     environment:
       POSTGRES_DB: cluecdc
       POSTGRES_USER: cluecdc
-      POSTGRES_PASSWORD: ${METADATA_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      POSTGRES_PASSWORD: *metadata-password
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -z "$$POSTGRES_PASSWORD" ]; then
+          export POSTGRES_PASSWORD_FILE=/run/cluecdc-secrets/POSTGRES_PASSWORD
+        fi
+        exec docker-entrypoint.sh "$$@"
+      - metadata-db
+    command: ["postgres"]
     volumes:
       - metadata:/var/lib/postgresql/data
+      - compose-secrets:/run/cluecdc-secrets:ro
+    depends_on:
+      secrets-init:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cluecdc -d cluecdc"]
+      test:
+        - CMD-SHELL
+        - |
+          export PGPASSWORD="$${POSTGRES_PASSWORD:-$$(cat /run/cluecdc-secrets/POSTGRES_PASSWORD)}"
+          psql -h 127.0.0.1 -U cluecdc -d cluecdc -Atqc 'SELECT 1' >/dev/null
       interval: 5s
       timeout: 3s
       retries: 20
@@ -56,7 +107,11 @@ services:
       args:
         INSTALL_DEV: "false"
     restart: unless-stopped
+    group_add: ["42001", "42002"]
+    volumes:
+      - compose-secrets:/run/cluecdc-secrets:ro
     environment:
+      <<: *app-secrets
       OBSERVABILITY_ENABLED: ${OBSERVABILITY_ENABLED:-true}
       OBSERVABILITY_INTERVAL_SECONDS: ${OBSERVABILITY_INTERVAL_SECONDS:-60}
       OBSERVABILITY_EXPORTERS: ${OBSERVABILITY_EXPORTERS:-{}}
@@ -67,7 +122,6 @@ services:
       BOOTSTRAP_DEFAULT_ADMIN: ${BOOTSTRAP_DEFAULT_ADMIN:-true}
       DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:-admin@cluecdc.local}
       DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-cluecdc-admin}
-      SESSION_SECRET: ${SESSION_SECRET:?Run python scripts/bootstrap.py}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
       INVITE_TTL_SECONDS: ${INVITE_TTL_SECONDS:-86400}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
@@ -79,9 +133,6 @@ services:
       AUTO_RECOVERY_MAX_DELAY_SECONDS: ${AUTO_RECOVERY_MAX_DELAY_SECONDS:-300}
       AUTO_RECOVERY_JITTER_RATIO: ${AUTO_RECOVERY_JITTER_RATIO:-0.2}
       ALLOW_INSECURE_KAFKA: ${ALLOW_INSECURE_KAFKA:-false}
-      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?Run python scripts/bootstrap.py}
-      CONNECT_SECRET_TOKEN: ${CONNECT_SECRET_TOKEN:?Run python scripts/bootstrap.py}
-      DATABASE_URL: postgresql+asyncpg://cluecdc:${METADATA_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}@metadata-db:5432/cluecdc
       CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:3000"]}'
     ports:
       - "127.0.0.1:${CLUECDC_API_PORT:-8000}:8000"
@@ -110,7 +161,11 @@ services:
       start_period: 30s
     restart: unless-stopped
     stop_grace_period: 30s
+    group_add: ["42001", "42002"]
+    volumes:
+      - compose-secrets:/run/cluecdc-secrets:ro
     environment:
+      <<: *app-secrets
       OBSERVABILITY_ENABLED: ${OBSERVABILITY_ENABLED:-true}
       OBSERVABILITY_INTERVAL_SECONDS: ${OBSERVABILITY_INTERVAL_SECONDS:-60}
       OBSERVABILITY_EXPORTERS: ${OBSERVABILITY_EXPORTERS:-{}}
@@ -118,14 +173,10 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       AUTH_MODE: ${AUTH_MODE:-session}
       AUTH_TOKENS_JSON: ${AUTH_TOKENS_JSON:-{}}
-      SESSION_SECRET: ${SESSION_SECRET:?Run python scripts/bootstrap.py}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
       INVITE_TTL_SECONDS: ${INVITE_TTL_SECONDS:-86400}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?Run python scripts/bootstrap.py}
-      CONNECT_SECRET_TOKEN: ${CONNECT_SECRET_TOKEN:?Run python scripts/bootstrap.py}
-      DATABASE_URL: postgresql+asyncpg://cluecdc:${METADATA_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}@metadata-db:5432/cluecdc
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
       RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-10}
       INFRASTRUCTURE_HEALTH_INTERVAL_SECONDS: ${INFRASTRUCTURE_HEALTH_INTERVAL_SECONDS:-30}
@@ -153,6 +204,9 @@ services:
       context: .
       dockerfile: infrastructure/docker/connect.Dockerfile
     restart: unless-stopped
+    group_add: ["42002"]
+    volumes:
+      - compose-secrets:/run/cluecdc-secrets:ro
     ports:
       - "127.0.0.1:${KAFKA_CONNECT_PORT:-8083}:8083"
     environment:
@@ -173,7 +227,8 @@ services:
       CONNECT_CONFIG_PROVIDERS_CLUECDC_CLASS: io.cluecdc.connect.ClueSecretConfigProvider
       CONNECT_CONFIG_PROVIDERS_CLUECDC_PARAM_URL: http://cluecdc-api:8000
       CONNECT_CONNECTOR_CLIENT_CONFIG_OVERRIDE_POLICY: All
-      CLUECDC_SECRETS_TOKEN: ${CONNECT_SECRET_TOKEN:?Run python scripts/bootstrap.py}
+      CLUECDC_SECRETS_TOKEN: ${CONNECT_SECRET_TOKEN:-}
+      CLUECDC_SECRETS_TOKEN_FILE: /run/cluecdc-secrets/CONNECT_SECRET_TOKEN
     depends_on:
       kafka:
         condition: service_healthy
@@ -202,3 +257,4 @@ services:
 volumes:
   metadata:
   kafka:
+  compose-secrets:

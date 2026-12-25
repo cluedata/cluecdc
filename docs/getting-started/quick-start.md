@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- Git and Python 3.12+ for bootstrap
-- Docker Engine/Desktop with Linux containers and Compose v2.24+ or v5
+- Git
+- Docker Engine/Desktop with Linux containers and Compose v2.24.7+ or v5
 - Approximately 6 GB of Docker memory
 
 See [platform prerequisites](prerequisites.md) for Ubuntu/Linux, macOS
@@ -12,7 +12,6 @@ See [platform prerequisites](prerequisites.md) for Ubuntu/Linux, macOS
 ```bash
 git clone https://github.com/cluedata/cluecdc.git
 cd cluecdc
-python scripts/bootstrap.py
 docker compose up -d --build --wait
 ```
 
@@ -23,18 +22,17 @@ Email:    admin@cluecdc.local
 Password: cluecdc-admin
 ```
 
-Use `py -3` or `python3` if required by your host. Bootstrap generates independent
-technical secrets and a shared local database password. Node.js runs in the image.
-Keep `.env` private. Never expose the development account or reuse its metadata
-in production. See [configuration](../operations/configuration.md).
+Docker generates and persists missing local credentials in the `compose-secrets`
+volume. Use `.env.example` as a reference for optional overrides. See
+[configuration](../operations/configuration.md) for backups and production settings.
 
 A new installation contains no registered ClueCDC sources, clusters,
 pipelines, or destinations and does not fabricate metrics. As Admin, register
 `kafka:29092` and `http://kafka-connect:8083` in **Infrastructure** to use the
 bundled data plane.
 
-The default Compose stack has six services: metadata PostgreSQL, Kafka, Kafka
-Connect, API, worker, and web. Confirm that they are healthy:
+After the initializer exits, Compose runs metadata PostgreSQL, Kafka, Kafka
+Connect, API, worker, and web. Confirm the stack is ready:
 
 ```bash
 docker compose ps

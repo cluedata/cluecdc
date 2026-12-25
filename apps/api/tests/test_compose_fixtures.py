@@ -35,15 +35,13 @@ def test_shared_database_fixtures_have_clear_credentials_and_authenticated_healt
     service, source_password, destination_password
 ):
     fixture = FIXTURES["services"][service]
-    assert (
-        fixture["environment"][source_password]
-        == f"${{{source_password}:-${{CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}}}"
-    )
-    assert fixture["environment"][destination_password] == (
-        f"${{{destination_password}:-${{CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}}}"
-    )
-    assert fixture["healthcheck"]["test"][0] == "CMD-SHELL"
-    health = fixture["healthcheck"]["test"][1]
+    for key in (source_password, destination_password):
+        assert fixture["environment"][key] == f"${{{key}:-${{CLUECDC_LOCAL_PASSWORD:-}}}}"
+        assert (
+            FIXTURES["services"]["secrets-init"]["environment"][key] == fixture["environment"][key]
+        )
+    assert fixture["healthcheck"]["test"][:3] == ["CMD", "/bin/sh", "/fixture/secrets-env.sh"]
+    health = fixture["healthcheck"]["test"][-1]
     for role, password_variable in (
         ("source", source_password),
         ("destination", destination_password),

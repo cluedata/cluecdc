@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -30,6 +32,14 @@ public final class ClueSecretConfigProvider implements ConfigProvider {
             throw new ConfigException("Invalid ClueCDC secret service origin");
         }
         token = System.getenv("CLUECDC_SECRETS_TOKEN");
+        String tokenFile = System.getenv("CLUECDC_SECRETS_TOKEN_FILE");
+        if ((token == null || token.isEmpty()) && tokenFile != null && !tokenFile.isEmpty()) {
+            try {
+                token = Files.readString(Path.of(tokenFile), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new ConfigException("ClueCDC secret resolver cannot read its token file");
+            }
+        }
         if (token == null || token.length() < 32) {
             throw new ConfigException("ClueCDC secret resolver requires a service token");
         }

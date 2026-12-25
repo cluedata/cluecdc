@@ -8,13 +8,13 @@ on Docker Desktop for macOS/Windows or Docker Engine on Ubuntu/Linux.
 ```bash
 git clone https://github.com/cluedata/cluecdc.git
 cd cluecdc
-python scripts/bootstrap.py
-docker compose up -d --build --wait --wait-timeout 240
+docker compose up -d --build --wait
 ```
 
-Bootstrap requires Python 3.12+ (`py -3` or `python3` on some hosts); no host
-Node.js is needed. It generates independent technical secrets and one local
-database password without manual editing. Keep `.env` private and backed up.
+Docker runs the initializer on first startup. The project’s `compose-secrets`
+volume stores the generated metadata password, encryption key, session signing
+secret, and Kafka Connect service token. `.env` is optional. Keep any explicit
+overrides and the secrets volume private and backed up.
 Existing installations must retain their credentials and volumes; read the
 [upgrade instructions](../operations/configuration.md#existing-installations).
 
@@ -31,7 +31,8 @@ curl http://localhost:8000/health/ready
 curl http://localhost:3000
 ```
 
-All default services should be healthy. If a service is not ready, inspect `docker compose logs --tail 100 SERVICE` before retrying.
+The long-running services should be up. `secrets-init` exits successfully after
+initialization. Inspect `docker compose logs --tail 100 SERVICE` if startup fails.
 
 ## Demo and tests
 

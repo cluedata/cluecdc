@@ -5,13 +5,12 @@ Install Node.js 24 and Python 3.12, then:
 ```bash
 npm ci
 python -m pip install -e "apps/api[dev]"
-python scripts/bootstrap.py
 ```
 
 The core environment is `docker compose up -d --build --wait`. Add database
 fixtures with `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --wait`.
-Bootstrap generates independent technical secrets and shared local credentials;
-see [configuration](../operations/configuration.md#local-credentials).
+Compose persists generated local credentials in a named volume. See
+[configuration](../operations/configuration.md#local-credentials).
 For frontend iteration, leave the API stack running and use `npm run dev`; set
 `API_INTERNAL_URL` when the API is not at `http://localhost:8000`.
 

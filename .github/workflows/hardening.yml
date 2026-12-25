@@ -39,9 +39,10 @@ jobs:
           files: |
             docker-compose.yml
             docker-compose.demo.yml
-          targets: cluecdc-api,cluecdc-web,kafka-connect,minio,minio-bootstrap
+          targets: secrets-init,cluecdc-api,cluecdc-web,kafka-connect,minio,minio-bootstrap
           load: true
           set: |
+            secrets-init.tags=cluecdc-hardening-ci-secrets-init:ci
             cluecdc-api.tags=cluecdc-hardening-ci-api:ci
             cluecdc-web.tags=cluecdc-hardening-ci-web:ci
             kafka-connect.tags=cluecdc-hardening-ci-connect:ci

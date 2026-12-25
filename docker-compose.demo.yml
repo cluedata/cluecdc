@@ -1,6 +1,41 @@
 # Shared demo and integration/E2E fixtures. Keep credentials local.
 # Inline configs keep initialization portable: no host bind mounts or shell tooling.
+x-demo-postgres-admin: &demo-postgres-admin ${POSTGRES_DEMO_ADMIN_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-postgres-source: &demo-postgres-source ${POSTGRES_DEMO_SOURCE_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-postgres-destination: &demo-postgres-destination ${POSTGRES_DEMO_DESTINATION_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-mysql-admin: &demo-mysql-admin ${MYSQL_DEMO_ADMIN_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-mysql-source: &demo-mysql-source ${MYSQL_DEMO_SOURCE_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-mysql-destination: &demo-mysql-destination ${MYSQL_DEMO_DESTINATION_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-minio-password: &demo-minio-password ${MINIO_SECRET_KEY:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-clickhouse-password: &demo-clickhouse-password ${CLICKHOUSE_TEST_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:-}}
+x-demo-secrets: &demo-secrets
+  group_add: ["42003"]
+  volumes:
+    - compose-secrets:/run/cluecdc-secrets:ro
+  configs:
+    - source: demo-secrets-env
+      target: /fixture/secrets-env.sh
+  depends_on:
+    secrets-init:
+      condition: service_completed_successfully
+
 services:
+  secrets-init:
+    environment:
+      DEMO_POSTGRES_PASSWORD: *demo-postgres-admin
+      POSTGRES_DEMO_SOURCE_PASSWORD: *demo-postgres-source
+      POSTGRES_DEMO_DESTINATION_PASSWORD: *demo-postgres-destination
+      MYSQL_ROOT_PASSWORD: *demo-mysql-admin
+      MYSQL_DEMO_SOURCE_PASSWORD: *demo-mysql-source
+      MYSQL_DEMO_DESTINATION_PASSWORD: *demo-mysql-destination
+      MINIO_ROOT_PASSWORD: *demo-minio-password
+      CLICKHOUSE_PASSWORD: *demo-clickhouse-password
+    volumes:
+      - postgres-demo:/data/postgres-demo:ro
+      - mysql-demo:/data/mysql-demo:ro
+      - minio-data:/data/minio:ro
+      - clickhouse-data:/data/clickhouse:ro
+
   cluecdc-api:
     depends_on:
       minio-bootstrap:
@@ -13,7 +48,9 @@ services:
   # Source and destination fixtures share one PostgreSQL server while keeping
   # separate logical databases to prevent sink writes from re-entering CDC.
   postgres-demo:
+    <<: *demo-secrets
     image: postgres:17.9
+    entrypoint: ["/bin/sh", "/fixture/secrets-env.sh", "docker-entrypoint.sh"]
     command:
       [
         "postgres",
@@ -27,19 +64,27 @@ services:
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_DEMO_ADMIN_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
-      POSTGRES_DEMO_SOURCE_PASSWORD: ${POSTGRES_DEMO_SOURCE_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
-      POSTGRES_DEMO_DESTINATION_PASSWORD: ${POSTGRES_DEMO_DESTINATION_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      POSTGRES_PASSWORD: *demo-postgres-admin
+      POSTGRES_DEMO_SOURCE_PASSWORD: *demo-postgres-source
+      POSTGRES_DEMO_DESTINATION_PASSWORD: *demo-postgres-destination
+      CLUECDC_FIXTURE_SECRETS: POSTGRES_PASSWORD:DEMO_POSTGRES_PASSWORD POSTGRES_DEMO_SOURCE_PASSWORD POSTGRES_DEMO_DESTINATION_PASSWORD
     ports:
       - "127.0.0.1:${POSTGRES_DEMO_PORT:-5434}:5432"
     volumes:
       - postgres-demo:/var/lib/postgresql/data
+      - compose-secrets:/run/cluecdc-secrets:ro
     configs:
       - source: postgres-demo-init
         target: /docker-entrypoint-initdb.d/01-init.sql
+      - source: demo-secrets-env
+        target: /fixture/secrets-env.sh
     healthcheck:
       test:
-        - CMD-SHELL
+        - CMD
+        - /bin/sh
+        - /fixture/secrets-env.sh
+        - /bin/sh
+        - -ec
         - PGPASSWORD="$$POSTGRES_DEMO_SOURCE_PASSWORD" psql -h 127.0.0.1 -U source_user -d cluecdc_source -Atqc 'SELECT 1 FROM public.customers LIMIT 1' >/dev/null && PGPASSWORD="$$POSTGRES_DEMO_DESTINATION_PASSWORD" psql -h 127.0.0.1 -U destination_user -d cluecdc_destination -Atqc 'SELECT 1 FROM public.customers LIMIT 1' >/dev/null
       interval: 5s
       timeout: 3s
@@ -47,7 +92,9 @@ services:
 
   # MySQL follows the same shared-server/separate-database fixture model.
   mysql-demo:
+    <<: *demo-secrets
     image: mysql:8.4
+    entrypoint: ["/bin/sh", "/fixture/secrets-env.sh", "docker-entrypoint.sh"]
     command:
       [
         "--server-id=223344",
@@ -59,37 +106,49 @@ services:
         "--collation-server=utf8mb4_0900_ai_ci",
       ]
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_DEMO_ADMIN_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
-      MYSQL_DEMO_SOURCE_PASSWORD: ${MYSQL_DEMO_SOURCE_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
-      MYSQL_DEMO_DESTINATION_PASSWORD: ${MYSQL_DEMO_DESTINATION_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      MYSQL_ROOT_PASSWORD: *demo-mysql-admin
+      MYSQL_DEMO_SOURCE_PASSWORD: *demo-mysql-source
+      MYSQL_DEMO_DESTINATION_PASSWORD: *demo-mysql-destination
+      CLUECDC_FIXTURE_SECRETS: MYSQL_ROOT_PASSWORD MYSQL_DEMO_SOURCE_PASSWORD MYSQL_DEMO_DESTINATION_PASSWORD
     ports:
       - "127.0.0.1:${MYSQL_DEMO_PORT:-3307}:3306"
     volumes:
       - mysql-demo:/var/lib/mysql
+      - compose-secrets:/run/cluecdc-secrets:ro
     configs:
       - source: mysql-demo-init
         target: /docker-entrypoint-initdb.d/01-init.sh
+      - source: demo-secrets-env
+        target: /fixture/secrets-env.sh
     healthcheck:
       test:
-        - CMD-SHELL
+        - CMD
+        - /bin/sh
+        - /fixture/secrets-env.sh
+        - /bin/sh
+        - -ec
         - MYSQL_PWD="$$MYSQL_DEMO_SOURCE_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u source_user -D cluecdc_source -Nse 'SELECT 1 FROM customers LIMIT 1' >/dev/null && MYSQL_PWD="$$MYSQL_DEMO_DESTINATION_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u destination_user -D cluecdc_destination -Nse 'SELECT 1' >/dev/null
       interval: 5s
       timeout: 5s
       retries: 30
 
   minio:
+    <<: *demo-secrets
     profiles: [object-storage]
     build:
       context: .
       dockerfile: infrastructure/docker/minio-test.Dockerfile
+    entrypoint: ["/bin/sh", "/fixture/secrets-env.sh", "minio"]
     command: ["server", "/data", "--console-address", ":9001"]
-    environment:
+    environment: &minio-env
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      MINIO_ROOT_PASSWORD: *demo-minio-password
+      CLUECDC_FIXTURE_SECRETS: MINIO_ROOT_PASSWORD
     ports:
       - "127.0.0.1:${MINIO_PORT:-9000}:9000"
     volumes:
       - minio-data:/data
+      - compose-secrets:/run/cluecdc-secrets:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 5s
@@ -97,18 +156,19 @@ services:
       retries: 30
 
   minio-bootstrap:
+    <<: *demo-secrets
     profiles: [object-storage]
     build:
       context: .
       dockerfile: infrastructure/docker/api.Dockerfile
     restart: "no"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
-    entrypoint: ["python", "/fixture/bootstrap.py"]
+    environment: *minio-env
+    entrypoint: ["/bin/sh", "/fixture/secrets-env.sh", "python", "/fixture/bootstrap.py"]
     configs:
       - source: minio-init
         target: /fixture/bootstrap.py
+      - source: demo-secrets-env
+        target: /fixture/secrets-env.sh
     healthcheck:
       disable: true
     depends_on:
@@ -116,7 +176,9 @@ services:
         condition: service_healthy
 
   commerce-generator:
+    <<: *demo-secrets
     profiles: ["tools"]
+    configs: []
     build:
       context: .
       dockerfile: infrastructure/docker/commerce-generator.Dockerfile
@@ -125,13 +187,15 @@ services:
       PGPORT: 5432
       PGDATABASE: cluecdc_source
       PGUSER: source_user
-      PGPASSWORD: ${POSTGRES_DEMO_SOURCE_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      PGPASSWORD: *demo-postgres-source
+      PGPASSWORD_FILE: /run/cluecdc-secrets/POSTGRES_DEMO_SOURCE_PASSWORD
       PGSCHEMA: public
       MYSQL_HOST: mysql-demo
       MYSQL_PORT: 3306
       MYSQL_DATABASE: cluecdc_source
       MYSQL_USER: source_user
-      MYSQL_PASSWORD: ${MYSQL_DEMO_SOURCE_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      MYSQL_PASSWORD: *demo-mysql-source
+      MYSQL_PASSWORD_FILE: /run/cluecdc-secrets/MYSQL_DEMO_SOURCE_PASSWORD
     depends_on:
       postgres-demo:
         condition: service_healthy
@@ -143,21 +207,25 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   clickhouse:
+    <<: *demo-secrets
     profiles: ["clickhouse"]
     image: clickhouse/clickhouse-server:26.8.20.9-alpine
+    entrypoint: ["/bin/sh", "/fixture/secrets-env.sh", "/entrypoint.sh"]
     environment:
       CLICKHOUSE_DB: analytics
       CLICKHOUSE_USER: cluecdc
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_TEST_PASSWORD:-${CLUECDC_LOCAL_PASSWORD:?Run python scripts/bootstrap.py}}
+      CLICKHOUSE_PASSWORD: *demo-clickhouse-password
+      CLUECDC_FIXTURE_SECRETS: CLICKHOUSE_PASSWORD
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
     ports:
       - "127.0.0.1:${CLICKHOUSE_TEST_PORT:-8123}:8123"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
+      - compose-secrets:/run/cluecdc-secrets:ro
     healthcheck:
       test:
         [
-          "CMD-SHELL",
+          "CMD", "/bin/sh", "/fixture/secrets-env.sh", "/bin/sh", "-ec",
           "clickhouse-client --user cluecdc --password \"$$CLICKHOUSE_PASSWORD\" --query 'SELECT 1' >/dev/null",
         ]
       interval: 5s
@@ -207,6 +275,18 @@ volumes:
 
 # Database init runs on empty data volumes; MinIO bootstrap is safe to rerun.
 configs:
+  demo-secrets-env:
+    content: |
+      set -eu
+      for spec in $$CLUECDC_FIXTURE_SECRETS; do
+        name=$${spec%%:*}
+        file=$${spec##*:}
+        if [ -z "$$(printenv "$$name" || true)" ]; then
+          value=$$(cat "/run/cluecdc-secrets/$$file") || exit 1
+          export "$$name=$$value"
+        fi
+      done
+      exec "$$@"
   postgres-demo-init:
     content: |
       \getenv source_password POSTGRES_DEMO_SOURCE_PASSWORD
@@ -310,7 +390,7 @@ configs:
       set -euo pipefail
       source_password_hex=$$(printf '%s' "$${MYSQL_DEMO_SOURCE_PASSWORD}" | od -An -tx1 | tr -d ' \n')
       destination_password_hex=$$(printf '%s' "$${MYSQL_DEMO_DESTINATION_PASSWORD}" | od -An -tx1 | tr -d ' \n')
-      mysql --protocol=socket -uroot -p"$${MYSQL_ROOT_PASSWORD}" <<SQL
+      MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=socket -uroot <<SQL
       SET @source_password = CONVERT(X'$${source_password_hex}' USING utf8mb4);
       SET @destination_password = CONVERT(X'$${destination_password_hex}' USING utf8mb4);
       SET @create_source_user = CONCAT('CREATE USER IF NOT EXISTS ''source_user''@''%'' IDENTIFIED BY ', QUOTE(@source_password));

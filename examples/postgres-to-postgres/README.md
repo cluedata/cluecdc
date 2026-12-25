@@ -6,10 +6,9 @@ This example uses the actual services in the root Compose file:
 postgres-demo/cluecdc_source -> Debezium -> Kafka -> JDBC sink -> postgres-demo/cluecdc_destination
 ```
 
-Start the stack and run the reproducible acceptance scripts:
+Start the stack and run the reproducible acceptance scripts with Python 3.12+:
 
 ```bash
-python scripts/bootstrap.py
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --wait
 python scripts/demo.py --api-url http://localhost:3000/api/v1
 python scripts/demo-destination.py --skip-capture-demo
