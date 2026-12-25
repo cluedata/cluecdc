@@ -72,6 +72,13 @@ def load_fixture_environment(paths: Sequence[pathlib.Path]) -> dict[str, str]:
     return values
 
 
+def demo_env_files() -> list[pathlib.Path]:
+    if override := os.environ.get("CLUECDC_ENV_FILE"):
+        return [pathlib.Path(override)]
+    path = ROOT / ".env"
+    return [path] if path.is_file() else []
+
+
 class ApiClient:
     def __init__(
         self,
@@ -214,14 +221,19 @@ class Compose:
             sql,
         )
 
+    def fixture_credential(self, service: str, name: str) -> str:
+        return self.exec(service, ["sh", "/fixture/secrets-env.sh", "printenv", name])
+
     def mysql(self, service: str, database: str, sql: str) -> str:
         return self.exec(
             service,
             [
                 "sh",
+                "/fixture/secrets-env.sh",
+                "sh",
                 "-ec",
                 (
-                    'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" '
+                    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot '
                     '--default-character-set=utf8mb4 -N -B "$0"'
                 ),
                 database,

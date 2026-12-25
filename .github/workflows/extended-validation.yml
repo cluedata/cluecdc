@@ -91,24 +91,22 @@ jobs:
         run: |
           import shutil
           import subprocess
-          import sys
-          subprocess.run([sys.executable, "scripts/bootstrap.py"], check=True)
           cli = ["docker", "compose"] if shutil.which("docker") else ["compose"]
-          base = [*cli, "--env-file", ".env"]
           configurations = [
               [],
+              ["--env-file", ".env.example"],
               ["-f", "docker-compose.yml", "-f", ".github/compose.ci.yaml"],
-              ["--env-file", ".env", "-f", "docker-compose.yml",
+              ["-f", "docker-compose.yml",
                "-f", "docker-compose.demo.yml", "--profile", "tools"],
-              ["--env-file", ".env", "-f", "docker-compose.yml",
+              ["-f", "docker-compose.yml",
                "-f", "docker-compose.demo.yml", "-f", ".github/compose.ci.yaml",
                "-f", ".github/compose.demo.ci.yaml", "--profile", "tools"],
-              ["--env-file", ".env", "-f", "docker-compose.yml",
+              ["-f", "docker-compose.yml",
                "-f", "docker-compose.demo.yml", "-f", ".github/compose.ci.yaml",
                "-f", ".github/compose.demo.ci.yaml", "--profile", "object-storage"],
           ]
           for configuration in configurations:
-              subprocess.run([*base, *configuration, "config", "--quiet"], check=True)
+              subprocess.run([*cli, *configuration, "config", "--quiet"], check=True)
 
   web:
     needs: changes
@@ -261,7 +259,7 @@ jobs:
             docker-compose.demo.yml
             .github/compose.ci.yaml
             .github/compose.demo.ci.yaml
-          targets: ${{ steps.connect-image.outputs.cache-hit == 'true' && 'cluecdc-api,cluecdc-web' || 'cluecdc-api,cluecdc-web,kafka-connect' }}
+          targets: ${{ steps.connect-image.outputs.cache-hit == 'true' && 'secrets-init,cluecdc-api,cluecdc-web' || 'secrets-init,cluecdc-api,cluecdc-web,kafka-connect' }}
           load: true
           set: |
             cluecdc-api.cache-from=type=gha,scope=ci-api-${{ matrix.arch }}
@@ -278,7 +276,7 @@ jobs:
           test "$actual" = "$EXPECTED_ARCH"
           mkdir -p "$(dirname "$IMAGE_ARCHIVE")"
           docker image save --output "$IMAGE_ARCHIVE" cluecdc-ci-connect:ci
-      - name: Start the six core services without rebuilding
+      - name: Start the core stack without rebuilding
         run: docker compose up -d --no-build --wait --wait-timeout 300
       - name: Verify packaged pages and native image optimization
         shell: python

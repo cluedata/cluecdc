@@ -33,20 +33,19 @@ including experimental sources and warehouse integrations.
 
 ## Quick Start
 
-Requires Git, Python 3.12+, Docker with Linux containers, and Docker Compose
+Requires Git, Docker with Linux containers, and Docker Compose
 v2.24.7+ or v5. Allocate at least 6 GB of Docker memory.
 
 ```bash
 git clone https://github.com/cluedata/cluecdc.git
 cd cluecdc
-cp .env.example .env
 docker compose up -d --build --wait
 ```
 
-For a new installation, `bootstrap.py` creates `.env` with a local database
-password and independent encryption, session, and service secrets. It preserves
-existing values. Keep this file private. Use `python3` or `py -3` if required
-by your system.
+On first startup, Compose generates a local database password and independent
+encryption, session, and service credentials. Keep the `compose-secrets` volume
+with your project and back it up securely. Use `.env.example` as a reference if
+you want to override ports or provide your own credentials.
 
 Open the [Web UI](http://localhost:3000/login) or
 [API reference](http://localhost:8000/docs).
@@ -58,7 +57,7 @@ The local stack includes the web UI, API, background worker, metadata PostgreSQL
 Kafka, and Kafka Connect. Register `kafka:29092` and `http://kafka-connect:8083`
 in **Infrastructure**, then follow the [first pipeline guide](docs/getting-started/first-pipeline.md).
 
-For an existing installation, keep `.env`, the Compose project name, and
+For an existing installation, keep any `.env` or shell overrides, the Compose project name, and
 persistent volumes. Follow the [upgrade instructions](docs/operations/configuration.md#existing-installations).
 
 ## Demo and Testing
@@ -70,7 +69,7 @@ databases with the demo extension:
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build --wait
 ```
 
-Run the capture and delivery demonstrations:
+Run the capture and delivery demonstrations with Python 3.12+:
 
 ```bash
 python scripts/demo.py

@@ -81,9 +81,7 @@ jobs:
       - name: Check repository safety
         run: python scripts/check-repository.py
       - name: Start owned metadata using the demo topology
-        run: |
-          python scripts/bootstrap.py
-          docker compose up -d --wait metadata-db
+        run: docker compose up -d --wait metadata-db
       - name: Test backend APIs, permissions and worker contracts
         run: python -m pytest apps/api/tests -q --junitxml=artifacts/api-tests.xml
       - name: Stop only owned metadata fixtures
@@ -163,10 +161,14 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - run: python scripts/bootstrap.py
       - run: docker compose config --quiet
-      - run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.demo.yml config --quiet
-      - run: docker compose --env-file .env -f docker-compose.yml -f docker-compose.demo.yml -f infrastructure/observability/compose.yaml config --quiet
+      - run: docker compose --env-file .env.example config --quiet
+      - run: docker compose -f docker-compose.yml -f docker-compose.demo.yml config --quiet
+      - run: docker compose -f docker-compose.yml -f docker-compose.demo.yml -f infrastructure/observability/compose.yaml config --quiet
+      - name: Verify automatic credential initialization
+        run: docker compose -p cluecdc-test-compose-${{ github.run_id }} up -d --build --wait metadata-db
+      - if: always()
+        run: docker compose -p cluecdc-test-compose-${{ github.run_id }} down --volumes
 
   deployment:
     needs: changes
@@ -213,7 +215,6 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r scripts/commerce-workload/requirements.txt
-      - run: python scripts/bootstrap.py
       - run: docker compose up -d --wait postgres-demo
       - run: python -m unittest discover -s scripts/commerce-workload -p 'test_*.py'
       - if: always()

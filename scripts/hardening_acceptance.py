@@ -17,6 +17,7 @@ from pathlib import Path
 from cdc_acceptance_support import ROOT, Compose, load_environment
 
 PREBUILT_SERVICES = {
+    "secrets-init": "secrets-init",
     "cluecdc-api": "api",
     "cluecdc-worker": "api",
     "cluecdc-web": "web",
@@ -59,7 +60,7 @@ def main() -> int:
     parser.add_argument("--env-file", action="append", type=Path)
     parser.add_argument(
         "--prebuilt-image-prefix",
-        help="Use locally loaded PREFIX-{api,web,connect,minio,bootstrap}:ci images",
+        help="Use locally loaded PREFIX-{secrets-init,api,web,connect,minio,bootstrap}:ci images",
     )
     parser.add_argument(
         "--browser", action="store_true", help="Also run demo fixtures and Playwright"

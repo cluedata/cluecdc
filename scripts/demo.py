@@ -11,19 +11,19 @@ import urllib.error
 import urllib.request
 import uuid
 
-from cdc_acceptance_support import load_fixture_environment
+from cdc_acceptance_support import Compose, demo_env_files, load_fixture_environment
 from kafka_records import sample_records
 
 root = pathlib.Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
 parser.add_argument("--api-url", default="http://localhost:8000/api/v1")
 args = parser.parse_args()
-secrets = load_fixture_environment([root / ".env"])
-source_password = os.environ.get("POSTGRES_DEMO_SOURCE_PASSWORD") or secrets.get(
-    "POSTGRES_DEMO_SOURCE_PASSWORD"
+env_files = demo_env_files()
+secrets = load_fixture_environment(env_files)
+compose = Compose(os.getenv("COMPOSE_PROJECT_NAME", "cluecdc"), env_files)
+source_password = compose.fixture_credential(
+    "postgres-demo", "POSTGRES_DEMO_SOURCE_PASSWORD"
 )
-if not source_password:
-    raise RuntimeError("POSTGRES_DEMO_SOURCE_PASSWORD is required for the demo fixture")
 admin_email = os.environ.get("DEFAULT_ADMIN_EMAIL") or secrets.get(
     "DEFAULT_ADMIN_EMAIL", "admin@cluecdc.local"
 )

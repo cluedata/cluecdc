@@ -1,13 +1,15 @@
 import json
+import os
 import re
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
 
 KNOWN_DEVELOPMENT_SECRETS = {
     "cluecdc-admin",
@@ -194,4 +196,31 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]  # values are loaded from the environment
+    directory = os.environ.get("CLUECDC_COMPOSE_SECRETS_DIR")
+    if not directory:
+        return Settings()  # type: ignore[call-arg]  # values are loaded from the environment
+
+    def credential(name: str, filename: str | None = None) -> str:
+        if value := os.environ.get(name):
+            return value
+        try:
+            return (Path(directory) / (filename or name)).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            raise ValueError(
+                f"Compose credential {name} unavailable. Check secrets-init."
+            ) from None
+
+    database_url = os.environ.get("DATABASE_URL") or URL.create(
+        "postgresql+asyncpg",
+        username="cluecdc",
+        password=credential("CLUECDC_METADATA_PASSWORD", "POSTGRES_PASSWORD"),
+        host="metadata-db",
+        port=5432,
+        database="cluecdc",
+    ).render_as_string(hide_password=False)
+    return Settings(
+        database_url=database_url,
+        secret_encryption_key=SecretStr(credential("SECRET_ENCRYPTION_KEY")),
+        session_secret=SecretStr(credential("SESSION_SECRET")),
+        connect_secret_token=SecretStr(credential("CONNECT_SECRET_TOKEN")),
+    )

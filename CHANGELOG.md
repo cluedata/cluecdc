@@ -6,6 +6,13 @@ All notable changes to ClueCDC are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Start the local Docker Compose stack without `.env` or a host bootstrap step.
+  Compose generates and persists missing local database, encryption, session, and
+  Kafka Connect service credentials. Existing projects retain their configured
+  credentials and data volumes.
+
 ## [0.3.5] - 2026-11-11
 
 ### Added

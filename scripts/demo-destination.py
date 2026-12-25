@@ -12,21 +12,19 @@ import urllib.error
 import urllib.request
 import uuid
 
-from cdc_acceptance_support import load_fixture_environment
+from cdc_acceptance_support import Compose, demo_env_files, load_fixture_environment
 
 root = pathlib.Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
 parser.add_argument("--api-url", default="http://localhost:3000/api/v1")
 parser.add_argument("--skip-capture-demo", action="store_true")
 args = parser.parse_args()
-env = load_fixture_environment([root / ".env"])
-destination_password = os.environ.get("POSTGRES_DEMO_DESTINATION_PASSWORD") or env.get(
-    "POSTGRES_DEMO_DESTINATION_PASSWORD"
+env_files = demo_env_files()
+env = load_fixture_environment(env_files)
+compose = Compose(os.getenv("COMPOSE_PROJECT_NAME", "cluecdc"), env_files)
+destination_password = compose.fixture_credential(
+    "postgres-demo", "POSTGRES_DEMO_DESTINATION_PASSWORD"
 )
-if not destination_password:
-    raise RuntimeError(
-        "POSTGRES_DEMO_DESTINATION_PASSWORD is required for the delivery fixture"
-    )
 admin_email = os.environ.get("DEFAULT_ADMIN_EMAIL") or env.get(
     "DEFAULT_ADMIN_EMAIL", "admin@cluecdc.local"
 )

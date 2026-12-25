@@ -84,6 +84,8 @@ def classify(paths: list[str]) -> dict:
             result["deployment"] = True
         elif path.startswith("scripts/commerce-workload/"):
             result["workload"] = True
+        elif path == "scripts/compose_secrets.py":
+            result["api"] = result["compose"] = True
         elif path.startswith("apps/api/") or path.startswith("scripts/"):
             result["api"] = True
         elif path.startswith("packages/contracts/"):
@@ -101,6 +103,8 @@ def classify(paths: list[str]) -> dict:
             images.update(("connect", "observability-connect"))
         elif path == "infrastructure/observability/jmx-exporter.yaml":
             images.add("observability-connect")
+        elif path == "infrastructure/docker/compose-secrets.Dockerfile":
+            result["compose"] = True
         elif path.startswith("infrastructure/docker/"):
             image = {
                 "api.Dockerfile": "api",

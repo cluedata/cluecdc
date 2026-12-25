@@ -138,8 +138,9 @@ def test_prebuilt_images_are_local_and_worker_reuses_exact_api_image(monkeypatch
     services = json.loads(output.read_text())["services"]
     assert set(services) == set(gate.PREBUILT_SERVICES)
     assert services["cluecdc-worker"] == services["cluecdc-api"] == {"image": "fixture-api:ci"}
+    assert services["secrets-init"] == {"image": "fixture-secrets-init:ci"}
     assert commands[0][:3] == ["docker", "image", "inspect"]
-    assert len(commands[0][3:]) == 5
+    assert commands[0][3:] == sorted({service["image"] for service in services.values()})
     assert compose.command[-2:] == ["-f", str(output)]
 
 

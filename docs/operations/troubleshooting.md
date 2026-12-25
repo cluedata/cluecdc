@@ -4,7 +4,7 @@ Start with service state and sanitized logs:
 
 ```bash
 docker compose ps
-docker compose logs --tail 100 cluecdc-api kafka-connect kafka
+docker compose logs --tail 100 secrets-init metadata-db cluecdc-api kafka-connect kafka
 curl http://localhost:8000/health
 curl http://localhost:8000/ready
 ```
@@ -20,7 +20,11 @@ curl http://localhost:8000/ready
 | `SINK_PLUGIN_MISSING`      | Inspect Connect plugin discovery and rebuild the supplied Connect image.                                   |
 | Pipeline `DEGRADED`        | Inspect connector tasks and the correlation/request ID in API logs.                                        |
 | No recent changes          | Confirm topic offsets, create a source change, and inspect payloads directly with Kafka or at the destination. |
-| API fails at startup       | Validate required settings and JSON formatting in `.env`.                                                  |
+| `secrets-init` reports existing data | Recover the original values from the prior configuration or restore the matching `compose-secrets` volume. |
+| `secrets-init` reports a conflict | Remove the conflicting override to use the stored value, or restore the override that matches it. |
+| Metadata is unhealthy after upgrading | Check PostgreSQL logs for authentication errors and restore the original metadata password. |
+| `SECRET_ENCRYPTION_KEY cannot decrypt existing metadata` | Restore the key that encrypted the database or its original secrets-volume backup. |
+| API fails at startup       | Check the API logs and validate settings and JSON formatting in any `.env` overrides. |
 | Warehouse current-state rejected | v0.3.2 enables append-only history only; do not silently substitute it for upsert.                  |
 | Warehouse plugin missing   | Rebuild every Connect worker and inspect `/connector-plugins` for the pinned ClickHouse/BigQuery classes.   |
 | Staged batch retrying      | Check the ledger error, object-storage prefix, warehouse availability, and destination batch marker.       |

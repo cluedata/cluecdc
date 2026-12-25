@@ -104,12 +104,12 @@ Demo, integration, Playwright, and Data Quality share `docker-compose.yml` plus
 project and unused ports so tests cannot modify persistent developer demo data.
 These checks use real databases, Debezium, Kafka, Connect, API, and browser paths.
 
-The Bash example below uses the root `.env` and an isolated project. Choose a
-unique `cluecdc-test-*` project name for concurrent runs. Stop any earlier test
-run on these ports, or choose unused port overrides before startup:
+The host-side acceptance scripts and browser fixtures in this example read
+explicit credentials from `.env`. Use a disposable checkout with a test-only
+`.env`. You can create this input with the optional `scripts/bootstrap.py`
+utility. Use a unique `cluecdc-test-*` project name and unused ports for each run.
 
 ```bash
-python scripts/bootstrap.py
 export COMPOSE_PROJECT_NAME=cluecdc-test-local
 export COMPOSE_FILE=docker-compose.yml:docker-compose.demo.yml
 export COMPOSE_PROFILES=object-storage

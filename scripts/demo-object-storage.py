@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 
 import boto3
-from cdc_acceptance_support import Compose, load_fixture_environment
+from cdc_acceptance_support import Compose, demo_env_files, load_fixture_environment
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser()
@@ -21,14 +21,16 @@ parser.add_argument("--minio-url", default="http://localhost:9000")
 parser.add_argument("--compose-project")
 parser.add_argument("--env-file", action="append", type=pathlib.Path)
 args = parser.parse_args()
-env_files = args.env_file or [ROOT / ".env"]
+env_files = args.env_file or demo_env_files()
 env = load_fixture_environment(env_files)
 compose = Compose(
     args.compose_project or os.getenv("COMPOSE_PROJECT_NAME", "cluecdc"), env_files
 )
 access_key = os.getenv("MINIO_ACCESS_KEY", env.get("MINIO_ACCESS_KEY", "minioadmin"))
-secret_key = os.getenv("MINIO_SECRET_KEY", env.get("MINIO_SECRET_KEY", "minioadmin"))
-source_password = env["POSTGRES_DEMO_SOURCE_PASSWORD"]
+secret_key = compose.fixture_credential("minio", "MINIO_ROOT_PASSWORD")
+source_password = compose.fixture_credential(
+    "postgres-demo", "POSTGRES_DEMO_SOURCE_PASSWORD"
+)
 admin_email = os.getenv(
     "DEFAULT_ADMIN_EMAIL", env.get("DEFAULT_ADMIN_EMAIL", "admin@cluecdc.local")
 )

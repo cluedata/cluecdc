@@ -1,4 +1,4 @@
-"""Fill missing local credentials without rotating established values or touching Docker."""
+"""Create an optional explicit environment file for disposable test fixtures."""
 
 import argparse
 import base64

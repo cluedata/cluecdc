@@ -1,67 +1,57 @@
 # Configuration reference
 
-Run `python scripts/bootstrap.py` before starting Compose. The root `.env.example`
-is the only template. Keep the generated `.env` private. The API uses one Pydantic settings
-schema and fails at startup when required or security-sensitive values are
-invalid. The web server validates its private API origin at request time.
+The local Compose stack starts with `docker compose up -d --build --wait`.
+Use the root `.env.example` as a reference for optional overrides. Shell values
+take precedence over `.env`. The API validates required and security-sensitive
+settings at startup.
 
 <a id="optional-unique-local-secrets"></a>
 
 ## Local credentials
 
-Before the first startup run:
-
-```bash
-python scripts/bootstrap.py
-```
-
-This requires host Python 3.12+ (`python3` or `py -3` on some hosts).
-Bootstrap generates `CLUECDC_LOCAL_PASSWORD` and independent cryptographic
-`SESSION_SECRET`, `SECRET_ENCRYPTION_KEY`, and `CONNECT_SECRET_TOKEN` values.
-It fills missing settings without printing secrets or changing nonempty values.
+On a fresh installation, the one-shot `secrets-init` service uses secure randomness
+to generate missing metadata, encryption, session, and Kafka Connect credentials.
+Docker stores generated values in the project’s `compose-secrets` named volume.
+The consumers read the volume at runtime and reuse their credentials across
+restarts, rebuilds, and `docker compose down` followed by `up`.
 The public development Admin remains `admin@cluecdc.local` / `cluecdc-admin`.
 
-Fresh metadata, PostgreSQL/MySQL demo roles, MinIO, and ClickHouse use the shared
-local password. Roles and permissions remain separate. Existing per-service
-overrides take precedence: `METADATA_PASSWORD`, `POSTGRES_DEMO_ADMIN_PASSWORD`,
-`POSTGRES_DEMO_SOURCE_PASSWORD`, `POSTGRES_DEMO_DESTINATION_PASSWORD`, the matching
-`MYSQL_DEMO_*` variables, `MINIO_SECRET_KEY`, and `CLICKHOUSE_TEST_PASSWORD`.
-Shell values take precedence over `.env`. Optional experimental sources retain
-their established fixture credentials. Never reuse the database password for
-encryption, sessions, or service tokens.
+To provide your own credentials, set `SECRET_ENCRYPTION_KEY` to a Fernet key,
+`SESSION_SECRET` to a random signing secret, and `CONNECT_SECRET_TOKEN` to a
+random token of at least 32 characters. `METADATA_PASSWORD` sets the PostgreSQL
+role password. `CLUECDC_LOCAL_PASSWORD` is the shared override for metadata and
+demo fixtures. Per-service settings take precedence over this shared override.
+For demos, these are `POSTGRES_DEMO_ADMIN_PASSWORD`, `POSTGRES_DEMO_SOURCE_PASSWORD`,
+`POSTGRES_DEMO_DESTINATION_PASSWORD`, the matching `MYSQL_DEMO_*` variables,
+`MINIO_SECRET_KEY`, and `CLICKHOUSE_TEST_PASSWORD`. Compose keeps explicitly
+configured credentials in their original configuration source. Protect that
+source and the secrets volume. A conflicting override for a generated value
+stops startup and names the setting to recover.
 
 ## Existing installations
 
-1. Back up `.env`, metadata, and the encryption key using the
-   [backup procedure](backup-restore.md). Record the current Compose project name.
-2. Keep the existing `.env`. Transfer established credential overrides from
-   any previous private test env file or shell configuration before bootstrap.
-3. Run bootstrap. If no shared password exists, historical absent demo defaults
-   are pinned as explicit overrides. Custom credentials and all established keys,
-   including public example encryption keys, remain unchanged.
-4. Start with the same project name (default `cluecdc`) and the new filenames.
-   Metadata/Kafka/demo volume keys, service DNS, Connect group, and internal topic
-   names are unchanged. No volume cleanup is needed.
-5. Check readiness, login, saved connections, and connector state. Recover a
-   missing encryption key from backup if stored encrypted credentials exist;
-   a newly generated key cannot decrypt them.
+1. Follow the [backup procedure](backup-restore.md) for metadata, the secrets
+   volume if present, and any explicitly configured values. Record the project name.
+2. Keep the existing `.env`, shell settings, or `--env-file` used to supply the
+   original credentials. For older demo installations, supply the original
+   per-role credentials if they were implicit in the previous deployment.
+3. Start with the same project name (default `cluecdc`) and existing volumes.
+   Check readiness, login, saved connections, and connector state.
 
-Changing `.env` does **not** rotate passwords in initialized database volumes.
-To adopt the shared password deliberately change each database role password
-through a SQL client, update the environment override and saved ClueCDC Connection
-credentials together, then verify. Keep the old values until migration completes.
-Do not rotate keys or remove volumes as part of this upgrade.
-
-For a fresh installation let bootstrap create `.env` directly. An existing file
-without a shared password is conservatively treated as a legacy installation.
+If `secrets-init` reports a missing credential with existing data, restore the
+matching secrets volume or supply the original value from backup. If metadata
+rejects the password or the API reports that the encryption key cannot decrypt
+the data, recover the original configuration before retrying. Keep the current
+database passwords, encryption key, session secret, and token through the upgrade.
 
 ## Production
 
-For production, provision independent secrets through your secret manager,
-disable `BOOTSTRAP_DEFAULT_ADMIN`, configure HTTPS/session authentication, and
-follow [production considerations](../deployment/production.md). Generating
-local secrets alone does not turn the demo topology into a production deployment;
-production validation continues to reject known example values.
+`ENVIRONMENT=production` in Compose requires explicit metadata, encryption,
+session, and service credentials. Provision them through your secret manager,
+set `BOOTSTRAP_DEFAULT_ADMIN=false`, and configure HTTPS and session authentication.
+Use the [production deployment guide](../deployment/production.md) for production
+topology and security. Kubernetes and other standalone deployments supply the
+existing application settings through their deployment environment.
 
 ## Environment variables
 

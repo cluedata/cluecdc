@@ -10,6 +10,7 @@ from decimal import Decimal
 
 import psycopg
 import pymysql
+from generate import fixture_password
 from psycopg import sql
 
 TABLE_STEMS = (
@@ -102,6 +103,7 @@ def rows_for(table_index, count):
 def seed_postgresql(names, row_count, reset):
     schema = os.environ.get("PGSCHEMA", "public")
     connection = psycopg.connect(
+        password=fixture_password("PGPASSWORD"),
         connect_timeout=10,
         application_name="cluecdc-demo-table-seeder",
         options="-c statement_timeout=120000 -c lock_timeout=10000",
@@ -161,7 +163,7 @@ def seed_mysql(names, row_count, reset):
         host=os.environ.get("MYSQL_HOST", "mysql-demo"),
         port=int(os.environ.get("MYSQL_PORT", "3306")),
         user=os.environ.get("MYSQL_USER", "source_user"),
-        password=os.environ["MYSQL_PASSWORD"],
+        password=fixture_password("MYSQL_PASSWORD"),
         database=os.environ.get("MYSQL_DATABASE", "cluecdc_source"),
         connect_timeout=10,
         read_timeout=120,
