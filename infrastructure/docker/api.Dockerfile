@@ -24,12 +24,14 @@ LABEL org.opencontainers.image.title="ClueCDC API" \
       org.opencontainers.image.licenses="Apache-2.0"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY --from=builder /wheels /wheels
 # mssql-python loads its native ODBC companion only on first connection;
 # importing the module alone does not verify these runtime dependencies.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN sed -i 's|^URIs: http://deb.debian.org|URIs: https://deb.debian.org|' /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update \
+    && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends \
       libltdl7 libkrb5-3 libgssapi-krb5-2 \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /wheels /wheels
 RUN pip install --no-cache-dir --no-index /wheels/* && rm -rf /wheels
 RUN python -c "import ctypes,pathlib,mssql_python_odbc; drivers=list((pathlib.Path(mssql_python_odbc.get_libs_dir())/'linux'/'debian_ubuntu').rglob('libmsodbcsql-*.so.*')); assert len(drivers)==1; ctypes.CDLL(str(drivers[0]))"
 COPY apps/api/ ./

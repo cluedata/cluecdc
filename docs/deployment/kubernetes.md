@@ -1,5 +1,25 @@
 # Kubernetes
 
+## Local Kind Quick Start
+
+With Docker running Linux containers, Bash, Git, curl, Kind and a matching
+kubectl, run the following from the checkout:
+
+```bash
+./scripts/k8s-local.sh up
+./scripts/k8s-local.sh credentials
+```
+
+Open <http://localhost:3000>. The local overlay starts PostgreSQL, Kafka in
+KRaft mode, Connect, the API, the worker and the Web app. Separate migration
+and administrator Jobs complete before the application starts. A managed
+loopback forward provides Web access. On Windows, run the commands inside
+WSL2 with Docker integration enabled for the distro. Keep the distro running
+while using the Web URL. See the [Kind guide on GitHub](https://github.com/cluedata/cluecdc/blob/main/deploy/kubernetes/README.md)
+and [Kind's WSL2 requirements](https://kind.sigs.k8s.io/docs/user/using-wsl2/).
+
+For production, use the separately operated infrastructure and rollout below.
+
 The `deploy/kubernetes` Kustomize base is a production application baseline. It
 deploys the ClueCDC web/API/worker tiers and intentionally does **not** deploy a
 database, Kafka broker, or Kafka Connect. PostgreSQL, Kafka, and Connect must be
@@ -53,13 +73,8 @@ Create the namespace, then provision `cluecdc-secrets` through the approved
 external-secret controller or, for a one-time operator workflow, stdin:
 
 ```bash
-kubectl apply -f deploy/kubernetes/namespace.yaml
-kubectl -n cluecdc create secret generic cluecdc-secrets \
-  --from-literal=database-url='postgresql+asyncpg://USER:PASSWORD@DB-HOST:5432/cluecdc' \
-  --from-literal=secret-encryption-key='FERNET_KEY' \
-  --from-literal=connect-secret-token='AT_LEAST_32_RANDOM_CHARACTERS' \
-  --from-literal=session-secret='ANOTHER_32_PLUS_RANDOM_CHARACTERS' \
-  --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f deploy/kubernetes/base/namespace.yaml
+kubectl -n cluecdc apply --server-side -f - < /secure/path/cluecdc-secret.yaml
 ```
 
 Do not put those values in an overlay, command history, or Git. Require database
@@ -92,7 +107,7 @@ random production secrets, read-only filesystems, and SIGTERM shutdown. The
 harness cleans up only its own UUID-scoped containers, network and test volumes.
 
 ```bash
-kubectl apply -k deploy/kubernetes
+kubectl apply -k deploy/kubernetes/overlays/production
 kubectl -n cluecdc rollout status deployment/cluecdc-api --timeout=5m
 kubectl -n cluecdc rollout status deployment/cluecdc-worker --timeout=5m
 kubectl -n cluecdc rollout status deployment/cluecdc-web --timeout=5m
@@ -107,6 +122,9 @@ kubectl -n cluecdc exec -it deployment/cluecdc-api -- \
 ```
 
 ## Runtime properties
+
+`kubectl apply -k deploy/kubernetes` remains equivalent to the explicit
+production overlay. Both paths preserve the production migration init container.
 
 - Startup probes protect slow initialization; readiness removes unhealthy pods
   from Services; liveness restarts stuck processes.

@@ -86,6 +86,18 @@ for commands and cleanup.
 
 ## Kubernetes
 
+Run the complete local Kubernetes stack with Kind:
+
+```bash
+./scripts/k8s-local.sh up
+./scripts/k8s-local.sh credentials
+```
+
+Open <http://localhost:3000>. On first startup, the script builds and loads the
+images, generates credentials, migrates PostgreSQL, and creates a development
+administrator and Kafka and Connect registrations.
+See the [Kind guide](deploy/kubernetes/README.md) for prerequisites and lifecycle commands.
+
 The repository includes a [Kustomize deployment baseline](deploy/kubernetes/README.md)
 for the web UI, API, and workers. PostgreSQL, Kafka, Kafka Connect, and production
 secrets must be provided separately.

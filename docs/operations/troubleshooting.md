@@ -1,5 +1,12 @@
 # Troubleshooting
 
+For Kind, run `./scripts/k8s-local.sh doctor` with the cluster and namespace
+options used for `up`. It checks Kind node images, Pod Security events, storage,
+network policies, database authentication, migration status, Connect and local
+Web access. `./scripts/k8s-local.sh logs` shows sanitized findings.
+A Pending claim with `WaitForFirstConsumer` can be caused by pod admission or
+scheduling. Check the owning StatefulSet events first.
+
 Start with service state and sanitized logs:
 
 ```bash

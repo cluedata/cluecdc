@@ -31,9 +31,9 @@ def release_tree(tmp_path):
         "docs/releases/v1.2.3.md": "# ClueCDC v1.2.3\n\nReviewed release notes.\n",
     }
     for name, component in (
-        ("api", "api"),
-        ("worker", "api"),
-        ("web", "web"),
+        ("base/api", "api"),
+        ("base/worker", "api"),
+        ("base/web", "web"),
         ("connect", "connect"),
     ):
         files[f"deploy/kubernetes/{name}.yaml"] = (
@@ -85,14 +85,14 @@ def test_metadata_accepts_release_name_suffix(metadata, release_tree):
         ("CHANGELOG.md", "## [1.2.3] - 2026-10-15\n## [1.2.3] - Unreleased\n"),
         ("apps/api/uv.lock", '[[package]]\nname = "cluecdc-api"\nversion = "1.2.2"\n'),
         ("docs/releases/v1.2.3.md", "# ClueCDC v1.2.4\n"),
-        ("deploy/kubernetes/worker.yaml", "image: ghcr.io/cluedata/cluecdc-api:1.2.2\n"),
+        ("deploy/kubernetes/base/worker.yaml", "image: ghcr.io/cluedata/cluecdc-api:1.2.2\n"),
         (
-            "deploy/kubernetes/api.yaml",
+            "deploy/kubernetes/base/api.yaml",
             "image: ghcr.io/cluedata/cluecdc-api:1.2.3\n"
             "image: ghcr.io/cluedata/cluecdc-api:1.2.2\n",
         ),
         (
-            "deploy/kubernetes/api.yaml",
+            "deploy/kubernetes/base/api.yaml",
             "image: ghcr.io/cluedata/cluecdc-api:1.2.3\nimage: ghcr.io/other/cluecdc-api:1.2.3\n",
         ),
     ],

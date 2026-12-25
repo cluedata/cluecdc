@@ -11,6 +11,11 @@ implemented functionality.
 
 ## Capture and source management
 
+Local Kind deployment is available for development, including the bundled
+PostgreSQL, Kafka and Connect services, automatic credentials and administrator,
+and local Web access. Production uses the external-infrastructure application
+baseline. See [Kubernetes deployment](deployment/kubernetes.md).
+
 - [x] Reusable PostgreSQL 13+ and MySQL 8 source connections.
 - [x] Unsaved and saved connection tests with write-only credentials.
 - [x] Asynchronous source discovery and health jobs with persisted results.

@@ -123,3 +123,39 @@ jobs:
       - name: Remove the isolated test cluster
         if: always()
         run: kind delete cluster --name "${CLUSTER_NAME}" --kubeconfig "${KUBECONFIG}"
+
+  kubernetes-local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.3
+      - name: Install Kind and matching kubectl
+        run: |
+          mkdir -p "${RUNNER_TEMP}/cluecdc-bin"
+          cd "${RUNNER_TEMP}/cluecdc-bin"
+          curl -fsSLo kind https://github.com/kubernetes-sigs/kind/releases/download/v0.29.0/kind-linux-amd64
+          echo 'c72eda46430f065fb45c5f70e7c957cc9209402ef309294821978677c8fb3284  kind' | sha256sum --check --strict
+          curl -fsSLo kubectl https://dl.k8s.io/release/v1.33.1/bin/linux/amd64/kubectl
+          curl -fsSLo kubectl.sha256 https://dl.k8s.io/release/v1.33.1/bin/linux/amd64/kubectl.sha256
+          printf '%s  kubectl\n' "$(cat kubectl.sha256)" | sha256sum --check --strict
+          chmod +x kind kubectl
+          echo "${RUNNER_TEMP}/cluecdc-bin" >> "${GITHUB_PATH}"
+      - name: Verify the documented Kind lifecycle with Calico and real CDC
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          python scripts/kubernetes_local_acceptance.py 2>&1 | tee artifacts/kubernetes-local-acceptance.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kubernetes-local-acceptance
+          path: |
+            artifacts/kubernetes-local-acceptance.json
+            artifacts/kubernetes-local-acceptance.log
+          if-no-files-found: error

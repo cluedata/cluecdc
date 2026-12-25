@@ -1,5 +1,13 @@
 # Security
 
+Local Kind enforces restricted Pod Security and default-deny ingress. Its Web
+forward binds to loopback. Restrict access to the local kubeconfig, Secrets,
+and pod execution. The Kind node, Docker daemon and Calico are trusted
+development infrastructure. Application pods run without API tokens and
+receive only their configured Secret keys. See [Kubernetes deployment](kubernetes.md).
+
+## Production
+
 Set `ENVIRONMENT=production`, `AUTH_MODE=session`, an HTTPS `PUBLIC_URL`, and
 a unique 32+ character `SESSION_SECRET`. Production startup rejects developer
 or legacy token authentication, weak/example session secrets, non-HTTPS public

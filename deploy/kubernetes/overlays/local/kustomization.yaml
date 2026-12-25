@@ -1,0 +1,86 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cluecdc
+resources:
+  - ../../base
+  - metadata.yaml
+  - kafka.yaml
+  - connect.yaml
+  - network-policy.yaml
+  - jobs.yaml
+labels:
+  - pairs:
+      cluecdc.io/managed-by: k8s-local
+    includeSelectors: false
+    includeTemplates: true
+replicas:
+  - name: cluecdc-api
+    count: 1
+  - name: cluecdc-worker
+    count: 1
+  - name: cluecdc-web
+    count: 1
+images:
+  - name: ghcr.io/cluedata/cluecdc-api
+    newName: cluecdc-local-api
+    newTag: dev
+  - name: ghcr.io/cluedata/cluecdc-web
+    newName: cluecdc-local-web
+    newTag: dev
+patches:
+  - target:
+      kind: Namespace
+    patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: cluecdc
+        labels: { cluecdc.io/phase: namespace }
+  - target:
+      kind: Ingress
+      name: cluecdc
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata: { name: cluecdc }
+      $patch: delete
+  - target:
+      kind: NetworkPolicy
+      name: allow-web-ingress|allow-api-clients
+    patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata: { name: unused }
+      $patch: delete
+  - target:
+      kind: ConfigMap
+      name: cluecdc-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: { name: cluecdc-config }
+      data:
+        ENVIRONMENT: development
+        AUTH_MODE: session
+        ENFORCE_SESSION_ORIGIN: "true"
+        PUBLIC_URL: http://localhost:3000
+        CORS_ORIGINS: '["http://localhost:3000"]'
+        WORKER_CONCURRENCY: "2"
+  - target:
+      kind: Deployment
+      name: cluecdc-api
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/initContainers
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /metadata/labels/cluecdc.io~1phase
+        value: applications
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never
+  - target:
+      kind: Job
+    path: job-settings.yaml

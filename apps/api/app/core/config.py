@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     secret_encryption_key: SecretStr
     connect_secret_token: SecretStr
     auth_mode: Literal["developer", "token", "session"] = "session"
+    enforce_session_origin: bool = False
     # JSON mapping SHA256(token) -> {actor, role}; raw tokens are never stored.
     auth_tokens_json: str = "{}"
     bootstrap_default_admin: bool = False

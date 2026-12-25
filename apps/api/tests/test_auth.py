@@ -6,7 +6,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import select
 
 from app.api.auth import token_hash
-from app.cli import create_admin, ensure_default_admin
+from app.cli import create_admin, ensure_default_admin, reset_admin_password
 from app.core.auth import session_token_hash
 from app.core.config import get_settings
 from app.models.entities import AuthSession, Invite, User
@@ -82,6 +82,22 @@ async def test_login_session_logout_and_generic_failures(client, db_factory):
     assert (await client.get("/api/v1/auth/session")).status_code == 401
 
 
+async def test_explicit_admin_password_reset_revokes_sessions_without_changing_role(
+    client, db_factory
+):
+    email = "reset-admin@example.com"
+    user = await add_user(db_factory, email, "ADMIN")
+    assert (await sign_in(client, email)).status_code == 200
+    async with db_factory() as db:
+        await reset_admin_password(db, email, "new administrator passphrase")
+        updated = await db.get(User, user.id)
+        assert updated.role == "ADMIN" and updated.status == "ACTIVE"
+        assert PasswordHasher().verify(updated.password_hash, "new administrator passphrase")
+    assert (await client.get("/api/v1/auth/session")).status_code == 401
+    assert (await sign_in(client, email)).status_code == 401
+    assert (await sign_in(client, email, "new administrator passphrase")).status_code == 200
+
+
 async def test_logout_requires_authentication_and_revokes_only_current_session(client, db_factory):
     """SEC-05: logout is authenticated and cannot revoke another browser's session."""
     await add_user(db_factory, "admin@example.com", "ADMIN")
@@ -98,6 +114,30 @@ async def test_logout_requires_authentication_and_revokes_only_current_session(c
             "/api/v1/auth/session", headers={"Cookie": f"cluecdc_session={first_token}"}
         )
     ).status_code == 200
+
+
+async def test_local_session_origin_policy_keeps_http_cookies_and_blocks_foreign_writes(
+    client, db_factory, monkeypatch
+):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "development")
+    monkeypatch.setattr(settings, "enforce_session_origin", True)
+    monkeypatch.setattr(settings, "cors_origins", ["http://localhost:3010"])
+    await add_user(db_factory, "origin-admin@example.com", "ADMIN")
+    assert (await sign_in(client, "origin-admin@example.com")).status_code == 403
+    authorized = {"Origin": "http://localhost:3010"}
+    login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "origin-admin@example.com", "password": PASSWORD},
+        headers=authorized,
+    )
+    assert login.status_code == 200 and "Secure" not in login.headers["set-cookie"]
+    assert (
+        await client.post("/api/v1/auth/logout", headers={"Origin": "https://example.invalid"})
+    ).status_code == 403
+    assert (await client.get("/api/v1/auth/session")).status_code == 200
+    assert (await client.post("/api/v1/auth/logout", headers=authorized)).status_code == 204
+    assert (await client.get("/api/v1/auth/session")).status_code == 401
 
 
 async def test_production_cookie_and_csrf_origin_enforcement(client, db_factory, monkeypatch):

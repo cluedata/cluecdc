@@ -18,9 +18,9 @@ SEMVER = re.compile(
 )
 COMPONENTS = ("web", "api", "connect")
 IMAGE_FILES = {
-    "api.yaml": "api",
-    "worker.yaml": "api",
-    "web.yaml": "web",
+    "base/api.yaml": "api",
+    "base/worker.yaml": "api",
+    "base/web.yaml": "web",
     "connect.yaml": "connect",
 }
 
