@@ -1,0 +1,72 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-local-api
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cluecdc-api }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: cluecdc-web }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: kafka-connect, cluecdc.io/connect-client: "true" }
+        - namespaceSelector:
+            matchLabels: { cluecdc.io/monitoring: "true" }
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-local-metadata
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cluecdc-metadata }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [cluecdc-api, cluecdc-worker, cluecdc-migrate, cluecdc-admin]
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-local-kafka
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: kafka }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [cluecdc-api, cluecdc-worker, kafka-connect, kafka]
+      ports:
+        - { protocol: TCP, port: 9092 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-local-connect
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: kafka-connect }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [cluecdc-api, cluecdc-worker, kafka-connect]
+      ports:
+        - { protocol: TCP, port: 8083 }

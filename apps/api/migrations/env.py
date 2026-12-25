@@ -16,9 +16,11 @@ def run(connection):
         if connection.dialect.name == "postgresql":
             # Serialize concurrent API startup migrations in this database.
             connection.execute(text("SELECT pg_advisory_xact_lock(731947230001)"))
-        if os.getenv("CLUECDC_COMPOSE_SECRETS_DIR") and inspect(connection).has_table(
-            "secret_references"
-        ):
+        verify_key = (
+            os.getenv("CLUECDC_COMPOSE_SECRETS_DIR")
+            or os.getenv("CLUECDC_VERIFY_METADATA_KEY") == "true"
+        )
+        if verify_key and inspect(connection).has_table("secret_references"):
             ciphertext = connection.scalar(text("SELECT ciphertext FROM secret_references LIMIT 1"))
             if ciphertext is not None:
                 key = get_settings().secret_encryption_key.get_secret_value().encode()
@@ -27,7 +29,7 @@ def run(connection):
                 except InvalidToken:
                     raise RuntimeError(
                         "SECRET_ENCRYPTION_KEY cannot decrypt existing metadata. "
-                        "Restore the original key or the matching compose-secrets volume."
+                        "Restore the original key from the deployment's credential backup."
                     ) from None
         context.run_migrations()
 

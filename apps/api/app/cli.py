@@ -4,25 +4,29 @@ import getpass
 from collections.abc import Sequence
 
 from argon2 import PasswordHasher
-from sqlalchemy import select
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import PASSWORD_MIN_LENGTH, normalize_email
 from app.core.config import get_settings
 from app.core.database import Session, engine
-from app.models.entities import User
+from app.models.entities import AuthSession, User
 from app.repositories.metadata import audit_event
+
+
+def admin_password_hash(password: str) -> str:
+    if not PASSWORD_MIN_LENGTH <= len(password) <= 1024:
+        raise ValueError(f"Password must be {PASSWORD_MIN_LENGTH}–1024 characters")
+    return PasswordHasher().hash(password)
 
 
 async def create_admin(db: AsyncSession, email: str, password: str) -> User:
     normalized = normalize_email(email)
-    if len(password) < PASSWORD_MIN_LENGTH:
-        raise ValueError(f"Password must be at least {PASSWORD_MIN_LENGTH} characters")
     if await db.scalar(select(User).where(User.email == normalized)):
         raise ValueError("A user with this email already exists")
     user = User(
         email=normalized,
-        password_hash=PasswordHasher().hash(password),
+        password_hash=admin_password_hash(password),
         role="ADMIN",
         status="ACTIVE",
     )
@@ -35,6 +39,8 @@ async def create_admin(db: AsyncSession, email: str, password: str) -> User:
 
 async def ensure_default_admin(db: AsyncSession, email: str, password: str) -> tuple[User, bool]:
     normalized = normalize_email(email)
+    if db.get_bind().dialect.name == "postgresql":
+        await db.execute(text("SELECT pg_advisory_xact_lock(731947230002)"))
     existing = await db.scalar(select(User).where(User.email == normalized))
     if existing:
         if existing.role != "ADMIN" or existing.status != "ACTIVE":
@@ -45,7 +51,18 @@ async def ensure_default_admin(db: AsyncSession, email: str, password: str) -> t
     return await create_admin(db, normalized, password), True
 
 
-async def _run_create_admin(email: str | None) -> int:
+async def reset_admin_password(db: AsyncSession, email: str, password: str) -> None:
+    normalized = normalize_email(email)
+    user = await db.scalar(select(User).where(User.email == normalized).with_for_update())
+    if user is None or user.role != "ADMIN" or user.status != "ACTIVE":
+        raise ValueError("Password reset requires an existing active Admin account")
+    user.password_hash = admin_password_hash(password)
+    await db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    audit_event(db, normalized, "ADMIN_PASSWORD_RESET", "users", str(user.id))
+    await db.commit()
+
+
+async def _run_admin_password_command(email: str | None, *, reset: bool) -> int:
     selected_email = email or input("Email: ").strip()
     password = getpass.getpass("Password: ")
     confirmation = getpass.getpass("Confirm password: ")
@@ -53,8 +70,12 @@ async def _run_create_admin(email: str | None) -> int:
         raise ValueError("Passwords do not match")
     try:
         async with Session() as db:
-            user = await create_admin(db, selected_email, password)
-        print(f"Admin created: {user.email}")
+            if reset:
+                await reset_admin_password(db, selected_email, password)
+                print("Admin password updated and existing sessions revoked")
+            else:
+                user = await create_admin(db, selected_email, password)
+                print(f"Admin created: {user.email}")
         return 0
     finally:
         await engine.dispose()
@@ -85,14 +106,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("create-admin", help="Create an Admin account")
     create.add_argument("--email")
+    reset = commands.add_parser("reset-admin-password", help="Reset an active Admin password")
+    reset.add_argument("--email")
     commands.add_parser(
         "bootstrap-default-admin",
         help="Create the configured development-only public Admin if absent",
     )
     args = parser.parse_args(argv)
     try:
-        if args.command == "create-admin":
-            return asyncio.run(_run_create_admin(args.email))
+        if args.command in {"create-admin", "reset-admin-password"}:
+            return asyncio.run(
+                _run_admin_password_command(
+                    args.email, reset=args.command == "reset-admin-password"
+                )
+            )
         if args.command == "bootstrap-default-admin":
             return asyncio.run(_run_bootstrap_default_admin())
     except (EOFError, KeyboardInterrupt):

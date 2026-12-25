@@ -77,8 +77,13 @@ def classify(paths: list[str]) -> dict:
         elif path.startswith("deploy/kubernetes/") or path in {
             "scripts/deployment_validation.py",
             "scripts/kubernetes_acceptance.py",
+            "scripts/kubernetes_local_acceptance.py",
+            "scripts/k8s-local.sh",
+            "scripts/k8s-local-diagnostics.sh",
+            "scripts/k8s_local_secrets.py",
             "scripts/prepare_ingress_fixture.py",
             "apps/api/tests/test_deployment_validation.py",
+            "apps/api/tests/test_k8s_local.py",
             "apps/api/tests/test_ingress_fixture.py",
         }:
             result["deployment"] = True

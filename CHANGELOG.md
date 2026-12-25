@@ -6,6 +6,12 @@ All notable changes to ClueCDC are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Added a local Kind stack with Calico policies, persistent PostgreSQL and Kafka,
+  automatic image loading and credentials, migration and Admin Jobs, managed
+  loopback Web access, session Origin validation, and lifecycle diagnostics.
+
 ### Changed
 
 - Start the local Docker Compose stack without `.env` or a host bootstrap step.

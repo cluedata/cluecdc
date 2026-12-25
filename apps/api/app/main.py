@@ -159,7 +159,7 @@ def _csrf_response(request: Request) -> JSONResponse | None:
     protected as well to prevent forcing a victim into an attacker-controlled session.
     """
     if (
-        settings.environment != "production"
+        (settings.environment != "production" and not settings.enforce_session_origin)
         or settings.auth_mode != "session"
         or request.method not in {"POST", "PUT", "PATCH", "DELETE"}
     ):

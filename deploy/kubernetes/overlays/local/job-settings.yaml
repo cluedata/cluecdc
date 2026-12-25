@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: shared-job-settings
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 180
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: setup
+          imagePullPolicy: Never
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          envFrom:
+            - configMapRef: { name: cluecdc-config }
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: cluecdc-secrets, key: database-url } }
+            - name: SECRET_ENCRYPTION_KEY
+              valueFrom: { secretKeyRef: { name: cluecdc-secrets, key: secret-encryption-key } }
+            - name: CONNECT_SECRET_TOKEN
+              valueFrom: { secretKeyRef: { name: cluecdc-secrets, key: connect-secret-token } }
+            - name: SESSION_SECRET
+              valueFrom: { secretKeyRef: { name: cluecdc-secrets, key: session-secret } }

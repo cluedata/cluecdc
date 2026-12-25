@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cluecdc-migrate
+  labels: { cluecdc.io/phase: migration }
+spec:
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: cluecdc-migrate }
+    spec:
+      containers:
+        - name: setup
+          image: cluecdc-local-api:dev
+          command: ["python", "-m", "app.k8s_local", "migrate"]
+          env:
+            - { name: CLUECDC_VERIFY_METADATA_KEY, value: "true" }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cluecdc-admin
+  labels: { cluecdc.io/phase: bootstrap }
+spec:
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: cluecdc-admin }
+    spec:
+      containers:
+        - name: setup
+          image: cluecdc-local-api:dev
+          command: ["python", "-m", "app.k8s_local", "bootstrap"]
+          env:
+            - { name: BOOTSTRAP_DEFAULT_ADMIN, value: "true" }
+            - name: DEFAULT_ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: cluecdc-local-admin, key: email } }
+            - name: DEFAULT_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: cluecdc-local-admin, key: password } }

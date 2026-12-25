@@ -1,4 +1,4 @@
-# Disposable acceptance cluster only; production does not depend on kind or this CNI.
+# Shared by the local Kind deployment and disposable acceptance clusters.
 apiVersion: kind.x-k8s.io/v1alpha4
 kind: Cluster
 networking:

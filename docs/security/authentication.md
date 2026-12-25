@@ -56,6 +56,11 @@ carry an `Origin` in the configured allowlist. Missing and cross-site origins
 receive HTTP 403. This is enforced by the API independently of UI controls and
 does not trust forwarding headers.
 
+The local Kind overlay enables the same Origin check with
+`ENFORCE_SESSION_ORIGIN=true`. Its allowlist uses the loopback Web URL, including
+the configured port. Local HTTP cookies omit the production Secure attribute.
+Session-based API clients on Kind must send that Origin for login and writes.
+
 ## Production configuration
 
 Set these values before starting the production API:

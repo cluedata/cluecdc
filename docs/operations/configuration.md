@@ -53,6 +53,20 @@ Use the [production deployment guide](../deployment/production.md) for productio
 topology and security. Kubernetes and other standalone deployments supply the
 existing application settings through their deployment environment.
 
+## Local Kind overrides
+
+Local Kind reads optional overrides from the invoking environment.
+`METADATA_PASSWORD`, `DATABASE_URL`, `SECRET_ENCRYPTION_KEY`, `SESSION_SECRET`,
+and `CONNECT_SECRET_TOKEN` set initial technical credentials. A custom
+`DATABASE_URL` must identify the bundled `cluecdc` database and role.
+If you set both the URL and `METADATA_PASSWORD`, use the same password in both.
+`DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASSWORD` configure the initial local
+Admin. Subsequent runs verify overrides against the saved Secrets.
+See [local Kind](../deployment/kubernetes.md#local-kind-quick-start).
+
+Kind sets `ENFORCE_SESSION_ORIGIN=true` for cookie-authenticated writes. Use
+`up --port` to change the forwarded port, public URL and origin allowlist.
+
 ## Environment variables
 
 | Variable                      | Required       | Purpose                                                |
