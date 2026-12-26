@@ -402,9 +402,7 @@ def test_repository_release_configuration_reports_g13_as_advisory(metadata):
     assert {row["gate_id"] for row in matrix} == set(settings["required_acceptance_gates"]) | {
         "G13"
     }
-    result = metadata.validate_metadata(
-        ROOT, tag="v0.3.5", require_final=True, require_acceptance=True
-    )
+    result = metadata.validate_metadata(ROOT, require_final=True, require_acceptance=True)
     assert result["acceptance"]["status"] == "PASS"
     assert result["acceptance"]["advisory"][0]["status"] == "BLOCKED"
 

@@ -1,0 +1,102 @@
+{
+  "K01": {
+    "status": "PASS",
+    "evidence": "The documented up command created and verified all workloads on a fresh Kind cluster"
+  },
+  "K02": {
+    "status": "PASS",
+    "evidence": "All three content-tagged application images were present in each node's containerd"
+  },
+  "K03": {
+    "status": "PASS",
+    "evidence": "Immutable Secrets contain validated PostgreSQL, Fernet, session, Connect, Kafka and Admin inputs"
+  },
+  "K04": {
+    "status": "PASS",
+    "evidence": "Secret data, UID and resource version were identical after redeployment"
+  },
+  "K05": {
+    "status": "PASS",
+    "evidence": "Jobs and workloads started under restricted admission with all three namespace labels"
+  },
+  "K06": {
+    "status": "PASS",
+    "evidence": "Both PostgreSQL and Kafka claims bound to persistent volumes"
+  },
+  "K07": {
+    "status": "PASS",
+    "evidence": "API readiness, Worker DNS/TCP/SELECT, migration and Admin commit all succeeded"
+  },
+  "K08": {
+    "status": "PASS",
+    "evidence": "Migration Job completed and the Worker confirmed the database is at Alembic head"
+  },
+  "K09": {
+    "status": "PASS",
+    "evidence": "Bootstrap Job created an active Admin with an Argon2 hash"
+  },
+  "K10": {
+    "status": "PASS",
+    "evidence": "Logged in through the Web API with the generated administrator credentials"
+  },
+  "K11": {
+    "status": "PASS",
+    "evidence": "The Admin identity and Argon2 hash remained identical after redeployment"
+  },
+  "K12": {
+    "status": "PASS",
+    "evidence": "API, Worker and Web all passed rollout readiness and live probes"
+  },
+  "K13": {
+    "status": "PASS",
+    "evidence": "Kafka answered a real broker metadata request"
+  },
+  "K14": {
+    "status": "PASS",
+    "evidence": "Connect answered REST discovery and reported supported source and sink plugins"
+  },
+  "K15": {
+    "status": "PASS",
+    "evidence": "Debezium task authenticated as a ConfigProvider client and connected to the protected fixture"
+  },
+  "K16": {
+    "status": "PASS",
+    "evidence": "Calico denied TCP from an unlabelled pod to all five private services while the real pipeline worked"
+  },
+  "K17": {
+    "status": "PASS",
+    "evidence": "The managed loopback forward served http://localhost:46511/login"
+  },
+  "K18": {
+    "status": "PASS",
+    "evidence": "Rejected cross-origin logout, accepted same-origin logout and invalidated the session"
+  },
+  "K19": {
+    "status": "PASS",
+    "evidence": "Second up reused cached images, Jobs, pods and claims"
+  },
+  "K20": {
+    "status": "PASS",
+    "evidence": "A full workload restart retained session, claims, Kafka offsets and CDC delivery"
+  },
+  "K21": {
+    "status": "PASS",
+    "evidence": "JDBC destination matched the initial snapshot, insert, update, delete and post-restart insert"
+  },
+  "K22": {
+    "status": "PASS",
+    "evidence": "Production validation passed for 11 resources and both entry points render identically"
+  },
+  "K23": {
+    "status": "PASS",
+    "evidence": "Isolated Compose config, full build/start, six runtime services and one-shot Secrets passed"
+  },
+  "K24": {
+    "status": "PASS",
+    "evidence": "Rejected a privileged test pod and explained the admission failure in sanitized doctor output"
+  },
+  "K25": {
+    "status": "PASS",
+    "evidence": "Down kept claims and Secrets, upgrade restored service, and only confirmed reset removed managed data"
+  }
+}

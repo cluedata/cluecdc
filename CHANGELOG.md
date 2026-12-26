@@ -6,6 +6,8 @@ All notable changes to ClueCDC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-25
+
 ### Added
 
 - Added a local Kind stack with Calico policies, persistent PostgreSQL and Kafka,
